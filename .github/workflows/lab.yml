@@ -1,0 +1,43 @@
+name: lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+      - run: npm ci
+      - run: npm run build --workspace=packages/svgcanvas
+      - run: npm run lint
+      - run: npm run test:types
+      - run: npx vitest run --coverage
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      CI: true
+      # The chromium run of the project uses an instrumented build
+      COVERAGE: ${{ matrix.browser == 'chromium' && 'true' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build
+      - run: npx playwright test --browser=${{ matrix.browser }} --shard=${{ matrix.shard }}/6 > e2e.log 2>&1
+      - if: always()
+        run: grep -E '^\s+✘|^\s+x ' e2e.log || true; tail -n 60 e2e.log
