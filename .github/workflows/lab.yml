@@ -2,6 +2,7 @@ name: lab
 on:
   push:
     branches: ['lab/**']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
